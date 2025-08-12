@@ -1,0 +1,95 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>HelloWorld Dapp</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+  </head>
+  <body>
+    <h1>HelloWorld 合约交互</h1>
+
+    <button id="connect">连接钱包</button>
+
+    <div style="margin-top:12px">
+      <button id="read">读取 greet()</button>
+      <span id="greeting">（尚未读取）</span>
+    </div>
+
+    <div style="margin-top:12px">
+      <input id="newGreeting" placeholder="新的 greeting" />
+      <button id="write">setGreeting()</button>
+    </div>
+
+    <!-- Ethers v6 CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6/dist/ethers.min.js"></script>
+    <script>
+      // 用环境变量注入的地址
+      const CONTRACT_ADDRESS = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
+      const ABI = [
+        {"inputs":[{"internalType":"string","name":"_greeting","type":"string"}],"stateMutability":"nonpayable","type":"constructor"},
+        {"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"changer","type":"address"},{"indexed":false,"internalType":"string","name":"newGreeting","type":"string"}],"name":"GreetingChanged","type":"event"},
+        {"inputs":[],"name":"greet","outputs":[{"internalType":"string","name":"","type":"string"}],"stateMutability":"view","type":"function"},
+        {"inputs":[{"internalType":"string","name":"_greeting","type":"string"}],"name":"setGreeting","outputs":[],"stateMutability":"nonpayable","type":"function"},
+        {"inputs":[],"name":"greeting","outputs":[{"internalType":"string","name":"","type":"string"}],"stateMutability":"view","type":"function"}
+      ];
+
+      let provider, signer, contract;
+
+      async function ensureLocalChain() {
+        const targetChainIdHex = "0x7A69"; // 31337
+        try {
+          await window.ethereum.request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId: targetChainIdHex }],
+          });
+        } catch (e) {
+          if (e.code === 4902) {
+            await window.ethereum.request({
+              method: "wallet_addEthereumChain",
+              params: [{
+                chainId: targetChainIdHex,
+                chainName: "Localhost 8545",
+                rpcUrls: ["http://127.0.0.1:8545"],
+                nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }
+              }],
+            });
+          } else {
+            console.error(e);
+            alert("切换到本地链失败，请检查 MetaMask 网络");
+          }
+        }
+      }
+
+      async function init() {
+        if (!window.ethereum) {
+          alert("请先安装 MetaMask");
+          return;
+        }
+        await ensureLocalChain();
+        provider = new ethers.BrowserProvider(window.ethereum);
+        signer = await provider.getSigner();
+        contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+      }
+
+      document.getElementById("connect").onclick = async () => {
+        await window.ethereum.request({ method: "eth_requestAccounts" });
+        await init();
+        alert("钱包已连接");
+      };
+
+      document.getElementById("read").onclick = async () => {
+        if (!contract) await init();
+        const text = await contract.greet();
+        document.getElementById("greeting").textContent = text;
+      };
+
+      document.getElementById("write").onclick = async () => {
+        if (!contract) await init();
+        const val = document.getElementById("newGreeting").value;
+        const tx = await contract.setGreeting(val);
+        await tx.wait();
+        alert("已上链！");
+      };
+    </script>
+  </body>
+</html>
